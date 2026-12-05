@@ -5,11 +5,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
-public class PetDAO {
+public class PetDAO implements CrudDAO<Pet> {
 
     // ================= CADASTRAR =================
 
+    @Override
     public void cadastrar(Pet pet) {
 
         String sql = "INSERT INTO pet (nome, idade, especie, raca, sexo, tutor_id) VALUES (?, ?, ?, ?, ?, ?)";
@@ -35,7 +38,8 @@ public class PetDAO {
 
     // ================= LISTAR =================
 
-    public void listar() {
+    @Override
+    public List<Pet> listar() {
 
         String sql = """
             SELECT
@@ -52,39 +56,28 @@ public class PetDAO {
             ORDER BY p.id
             """;
 
+        List<Pet> pets = new ArrayList<>();
+
         try (Connection conexao = Conexao.connect();
              PreparedStatement stmt = conexao.prepareStatement(sql);
              ResultSet resultado = stmt.executeQuery()) {
 
-            boolean encontrou = false;
-
             while (resultado.next()) {
 
-                encontrou = true;
+                Pet pet = new Pet(
+                        resultado.getInt("id"),
+                        resultado.getString("nome"),
+                        resultado.getString("raca"),
+                        resultado.getString("especie"),
+                        resultado.getString("sexo"),
+                        resultado.getInt("idade"),
+                        resultado.getInt("tutor_id")
+                );
 
-                String raca = resultado.getString("raca");
+                // Nome do tutor vindo do JOIN, só para exibir
+                pet.setNomeTutor(resultado.getString("tutor_nome"));
 
-                if (raca == null || raca.isBlank()) {
-                    raca = "Não informada";
-                }
-
-                System.out.println("=================================");
-                System.out.println("           DADOS DO PET");
-                System.out.println("=================================");
-                System.out.println("ID: " + resultado.getInt("id"));
-                System.out.println("Nome: " + resultado.getString("nome"));
-                System.out.println("Idade: " + resultado.getInt("idade"));
-                System.out.println("Espécie: " + resultado.getString("especie"));
-                System.out.println("Raça: " + raca);
-                System.out.println("Sexo: " + resultado.getString("sexo"));
-                System.out.println("Tutor: " + resultado.getString("tutor_nome"));
-                System.out.println("ID do tutor: " + resultado.getInt("tutor_id"));
-                System.out.println("=================================");
-                System.out.println();
-            }
-
-            if (!encontrou) {
-                System.out.println("Nenhum pet cadastrado.");
+                pets.add(pet);
             }
 
         } catch (SQLException e) {
@@ -92,10 +85,13 @@ public class PetDAO {
                     "Erro ao acessar o banco de dados: " + e.getMessage(), e
             );
         }
+
+        return pets;
     }
 
     // ================= BUSCAR POR ID =================
 
+    @Override
     public Pet buscarPorId(int id) {
         String sql = "SELECT * FROM pet WHERE id = ?";
 
@@ -130,6 +126,7 @@ public class PetDAO {
 
     // ================= ATUALIZAR =================
 
+    @Override
     public void atualizar(Pet pet) {
 
         String sql = "UPDATE pet SET nome = ?, idade = ?, especie = ?, raca = ?, sexo = ?, tutor_id = ? WHERE id = ?";
@@ -179,6 +176,7 @@ public class PetDAO {
 
     // ================= EXCLUIR =================
 
+    @Override
     public void excluir(int id) {
 
         String sql = "DELETE FROM pet WHERE id = ?";

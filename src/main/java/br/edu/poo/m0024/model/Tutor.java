@@ -1,9 +1,11 @@
 
 package br.edu.poo.m0024.model;
 
-public class Tutor {
+import br.edu.poo.m0024.exception.DadoInvalidoException;
 
-    private int id;
+public class Tutor extends Registro {
+
+    private static final long serialVersionUID = 1L;
     private String nome;
     private String cpf;
     private String telefone;
@@ -43,10 +45,6 @@ public class Tutor {
     }
 
     // Getters
-    public int getId() {
-        return id;
-    }
-
     public String getNome() {
         return nome;
     }
@@ -77,14 +75,10 @@ public class Tutor {
 
     // Setters com validações
 
-    public void setId(int id) {
-        this.id = id;
-    }
-
     public void setNome(String nome) {
 
         if (nome == null || nome.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "O nome não pode ficar vazio."
             );
         }
@@ -92,7 +86,7 @@ public class Tutor {
         nome = nome.trim();
 
         if (nome.length() > 100) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "O nome não pode ultrapassar 100 caracteres."
             );
         }
@@ -107,19 +101,19 @@ public class Tutor {
     public static String validarCpf(String cpf) {
 
         if (cpf == null || cpf.isBlank()) {
-            throw new IllegalArgumentException("CPF inválido.");
+            throw new DadoInvalidoException("CPF inválido.");
         }
 
         String cpfLimpo = cpf.trim().replaceAll("[.-]", "");
 
         if (!cpfLimpo.matches("\\d{11}")) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "O CPF deve conter exatamente 11 dígitos."
             );
         }
 
         if (cpfLimpo.matches("(\\d)\\1{10}")) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "CPF inválido. Todos os dígitos são iguais."
             );
         }
@@ -136,7 +130,7 @@ public class Tutor {
         int primeiroDigito = (resto < 2) ? 0 : 11 - resto;
 
         if (primeiroDigito != Character.getNumericValue(cpfLimpo.charAt(9))) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "CPF inválido. Dígito verificador incorreto."
             );
         }
@@ -153,7 +147,7 @@ public class Tutor {
         int segundoDigito = (resto < 2) ? 0 : 11 - resto;
 
         if (segundoDigito != Character.getNumericValue(cpfLimpo.charAt(10))) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "CPF inválido. Dígito verificador incorreto."
             );
         }
@@ -172,7 +166,7 @@ public class Tutor {
                 .replaceAll("[()\\s-]", "");
 
         if (!telefoneLimpo.matches("\\d{11}")) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "O telefone deve conter 11 dígitos, incluindo o DDD."
             );
         }
@@ -183,13 +177,13 @@ public class Tutor {
     public void setCep(String cep) {
 
         if (cep == null || cep.isBlank()) {
-            throw new IllegalArgumentException("CEP inválido.");
+            throw new DadoInvalidoException("CEP inválido.");
         }
 
         String cepLimpo = cep.trim().replace("-", "");
 
         if (!cepLimpo.matches("\\d{8}")) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "O CEP deve conter exatamente 8 dígitos."
             );
         }
@@ -200,13 +194,13 @@ public class Tutor {
     public void setEndereco(String endereco) {
 
         if (endereco == null || endereco.isBlank()) {
-            throw new IllegalArgumentException("Endereço inválido.");
+            throw new DadoInvalidoException("Endereço inválido.");
         }
 
         endereco = endereco.trim();
 
         if (endereco.length() > 150) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "O endereço não pode ultrapassar 150 caracteres."
             );
         }
@@ -217,13 +211,13 @@ public class Tutor {
     public void setCidade(String cidade) {
 
         if (cidade == null || cidade.isBlank()) {
-            throw new IllegalArgumentException("Cidade inválida.");
+            throw new DadoInvalidoException("Cidade inválida.");
         }
 
         cidade = cidade.trim();
 
         if (cidade.length() > 100) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "A cidade não pode ultrapassar 100 caracteres."
             );
         }
@@ -234,17 +228,47 @@ public class Tutor {
     public void setEstado(String estado) {
 
         if (estado == null || estado.isBlank()) {
-            throw new IllegalArgumentException("Estado inválido.");
+            throw new DadoInvalidoException("Estado inválido.");
         }
 
         estado = estado.trim();
 
         if (estado.length() > 2) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "O estado deve ter no máximo 2 caracteres (UF)."
             );
         }
 
         this.estado = estado;
+    }
+
+    // ========= Métodos abstratos de Registro (cada classe escreve o seu) =========
+
+    @Override
+    public String getResumo() {
+        return "Tutor #" + getId() + " - " + nome + " (CPF " + cpf + ")";
+    }
+
+    @Override
+    public String getDetalhes() {
+
+        String telefoneExibido = (telefone == null || telefone.isBlank())
+                ? "Não informado"
+                : telefone;
+
+        return String.join(System.lineSeparator(),
+                "=================================",
+                "          DADOS DO TUTOR",
+                "=================================",
+                "ID: " + getId(),
+                "Nome: " + nome,
+                "CPF: " + cpf,
+                "Telefone: " + telefoneExibido,
+                "CEP: " + cep,
+                "Endereço: " + endereco,
+                "Cidade: " + cidade,
+                "Estado: " + estado,
+                "================================="
+        );
     }
 }

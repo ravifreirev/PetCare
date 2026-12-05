@@ -1,12 +1,20 @@
 package br.edu.poo.m0024;
 
+import br.edu.poo.m0024.exception.DadoInvalidoException;
+
 import br.edu.poo.m0024.api.ViaCepResposta;
 import br.edu.poo.m0024.api.ViaCepService;
 import br.edu.poo.m0024.dao.PetDAO;
 import br.edu.poo.m0024.dao.TutorDAO;
 import br.edu.poo.m0024.model.Pet;
+import br.edu.poo.m0024.model.Registro;
 import br.edu.poo.m0024.model.Tutor;
+import br.edu.poo.m0024.util.CopiaDeSeguranca;
+import br.edu.poo.m0024.util.RotinaDeCopia;
 
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -15,6 +23,26 @@ public class Main {
     private static final TutorDAO tutorDAO = new TutorDAO();
     private static final PetDAO petDAO = new PetDAO();
     private static final ViaCepService viaCepService = new ViaCepService();
+
+    // Arrays com o texto das opções do menu (numeradas por um laço em exibirMenu)
+    private static final String[] OPCOES_TUTOR = {
+            "Cadastrar tutor",
+            "Listar tutores",
+            "Atualizar tutor",
+            "Excluir tutor"
+    };
+
+    private static final String[] OPCOES_PET = {
+            "Cadastrar pet",
+            "Listar pets",
+            "Atualizar pet",
+            "Excluir pet"
+    };
+
+    private static final String[] OPCOES_COPIA = {
+            "Salvar cópia de segurança",
+            "Ver cópia de segurança"
+    };
 
     private record DadosEndereco(
             String cep,
@@ -44,7 +72,7 @@ public class Main {
                         cadastrarTutor();
                         break;
                     case 2:
-                        tutorDAO.listar();
+                        exibirLista(tutorDAO.listar(), "Nenhum tutor cadastrado.");
                         break;
                     case 3:
                         atualizarTutor();
@@ -56,13 +84,19 @@ public class Main {
                         cadastrarPet();
                         break;
                     case 6:
-                        petDAO.listar();
+                        exibirLista(petDAO.listar(), "Nenhum pet cadastrado.");
                         break;
                     case 7:
                         atualizarPet();
                         break;
                     case 8:
                         excluirPet();
+                        break;
+                    case 9:
+                        salvarCopia();
+                        break;
+                    case 10:
+                        verCopia();
                         break;
                     case 0:
                         System.out.println("Encerrando o PetCare. Até mais!");
@@ -94,19 +128,23 @@ public class Main {
         System.out.println("            PETCARE");
         System.out.println("=================================");
         System.out.println("  TUTORES");
-        System.out.println("    1 - Cadastrar tutor");
-        System.out.println("    2 - Listar tutores");
-        System.out.println("    3 - Atualizar tutor");
-        System.out.println("    4 - Excluir tutor");
+        imprimirOpcoes(OPCOES_TUTOR, 1);
         System.out.println();
         System.out.println("  PETS");
-        System.out.println("    5 - Cadastrar pet");
-        System.out.println("    6 - Listar pets");
-        System.out.println("    7 - Atualizar pet");
-        System.out.println("    8 - Excluir pet");
+        imprimirOpcoes(OPCOES_PET, 5);
+        System.out.println();
+        System.out.println("  CÓPIA DE SEGURANÇA");
+        imprimirOpcoes(OPCOES_COPIA, 9);
         System.out.println();
         System.out.println("    0 - Sair");
         System.out.println("=================================");
+    }
+
+    // Percorre o array com um laço e numera as opções a partir de "primeiroNumero"
+    private static void imprimirOpcoes(String[] opcoes, int primeiroNumero) {
+        for (int i = 0; i < opcoes.length; i++) {
+            System.out.println("    " + (primeiroNumero + i) + " - " + opcoes[i]);
+        }
     }
 
     // ================= TUTOR =================
@@ -119,7 +157,7 @@ public class Main {
         String cepLimpo = cep.trim().replace("-", "");
 
         if (!cepLimpo.matches("\\d{8}")) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "CEP inválido. Digite 8 números."
             );
         }
@@ -128,7 +166,7 @@ public class Main {
         String numero = scanner.nextLine().trim();
 
         if (numero.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "O número da residência não pode ficar vazio."
             );
         }
@@ -150,7 +188,7 @@ public class Main {
         }
 
         if (logradouro.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new DadoInvalidoException(
                     "O nome da rua não pode ficar vazio."
             );
         }
@@ -246,7 +284,7 @@ public class Main {
                         tutorEncontrado.getCpf(),
                         tutorEncontrado.getId())) {
 
-                    throw new IllegalArgumentException(
+                    throw new DadoInvalidoException(
                             "Já existe outro tutor cadastrado com esse CPF."
                     );
                 }
@@ -468,7 +506,68 @@ public class Main {
         System.out.println("Pet excluído com sucesso!");
     }
 
+    // ================= CÓPIA DE SEGURANÇA =================
+
+    private static void salvarCopia() {
+
+        RotinaDeCopia rotina = new RotinaDeCopia(tutorDAO, petDAO);
+
+        // A cópia roda em uma thread separada; o menu espera ela terminar (join)
+        Thread thread = new Thread(rotina);
+
+        System.out.println("Salvando cópia de segurança...");
+
+        thread.start();
+
+        try {
+            thread.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.out.println("Cópia interrompida.");
+            return;
+        }
+
+        if (rotina.getErro() != null) {
+            System.out.println("Não foi possível salvar a cópia: "
+                    + rotina.getErro().getMessage());
+            return;
+        }
+
+        System.out.println();
+        System.out.println("Cópia salva em '" + CopiaDeSeguranca.ARQUIVO + "': "
+                + rotina.getTotalTutores() + " tutor(es) e "
+                + rotina.getTotalPets() + " pet(s).");
+    }
+
+    private static void verCopia() {
+
+        try {
+            CopiaDeSeguranca.exibir();
+
+        } catch (FileNotFoundException e) {
+            System.out.println("Nenhuma cópia encontrada. Use primeiro a opção 9.");
+
+        } catch (IOException | ClassNotFoundException e) {
+            System.out.println("Não foi possível ler a cópia: " + e.getMessage());
+        }
+    }
+
     // ================= AUXILIAR =================
+
+    // Polimorfismo: a lista pode ser de Tutor ou de Pet. Para cada item, o Java
+    // executa o getDetalhes() da classe real do objeto (ligação dinâmica).
+    private static void exibirLista(List<? extends Registro> registros, String mensagemVazia) {
+
+        if (registros.isEmpty()) {
+            System.out.println(mensagemVazia);
+            return;
+        }
+
+        for (Registro registro : registros) {
+            System.out.println(registro.getDetalhes());
+            System.out.println();
+        }
+    }
 
     // Lê um número inteiro e repete a pergunta enquanto o usuário digitar algo inválido
     private static int lerInt(String mensagem) {

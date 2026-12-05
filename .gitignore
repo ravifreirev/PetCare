@@ -41,3 +41,6 @@ build/
 
 # Arquivos com informações privadas
 .env
+
+# Cópia de segurança gerada pelo programa (opção 9 do menu)
+*.dat

@@ -1,6 +1,8 @@
 
 package br.edu.poo.m0024.dao;
 
+import br.edu.poo.m0024.exception.DadoInvalidoException;
+
 import br.edu.poo.m0024.database.Conexao;
 import br.edu.poo.m0024.model.Tutor;
 
@@ -8,11 +10,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
-public class TutorDAO {
+public class TutorDAO implements CrudDAO<Tutor> {
 
     // ================= CADASTRAR =================
 
+    @Override
     public void cadastrar(Tutor tutor) {
 
         String sqlVerificar = "SELECT id FROM tutor WHERE cpf = ?";
@@ -27,7 +32,7 @@ public class TutorDAO {
             try (ResultSet resultado = consulta.executeQuery()) {
 
                 if (resultado.next()) {
-                    throw new IllegalArgumentException(
+                    throw new DadoInvalidoException(
                             "Já existe um tutor cadastrado com esse CPF."
                     );
                 }
@@ -56,43 +61,28 @@ public class TutorDAO {
 
     // ================= LISTAR =================
 
-    public void listar() {
+    @Override
+    public List<Tutor> listar() {
 
         String sql = "SELECT * FROM tutor ORDER BY id";
+
+        List<Tutor> tutores = new ArrayList<>();
 
         try (Connection conexao = Conexao.connect();
              PreparedStatement stmt = conexao.prepareStatement(sql);
              ResultSet resultado = stmt.executeQuery()) {
 
-            boolean encontrou = false;
-
             while (resultado.next()) {
-
-                encontrou = true;
-
-                String telefone = resultado.getString("telefone");
-
-                if (telefone == null || telefone.isBlank()) {
-                    telefone = "Não informado";
-                }
-
-                System.out.println("=================================");
-                System.out.println("          DADOS DO TUTOR");
-                System.out.println("=================================");
-                System.out.println("ID: " + resultado.getInt("id"));
-                System.out.println("Nome: " + resultado.getString("nome"));
-                System.out.println("CPF: " + resultado.getString("cpf"));
-                System.out.println("Telefone: " + telefone);
-                System.out.println("CEP: " + resultado.getString("cep"));
-                System.out.println("Endereço: " + resultado.getString("endereco"));
-                System.out.println("Cidade: " + resultado.getString("cidade"));
-                System.out.println("Estado: " + resultado.getString("estado"));
-                System.out.println("=================================");
-                System.out.println();
-            }
-
-            if (!encontrou) {
-                System.out.println("Nenhum tutor cadastrado.");
+                tutores.add(new Tutor(
+                        resultado.getInt("id"),
+                        resultado.getString("nome"),
+                        resultado.getString("cpf"),
+                        resultado.getString("telefone"),
+                        resultado.getString("cep"),
+                        resultado.getString("endereco"),
+                        resultado.getString("cidade"),
+                        resultado.getString("estado")
+                ));
             }
 
         } catch (SQLException e) {
@@ -100,10 +90,13 @@ public class TutorDAO {
                     "Erro ao acessar o banco de dados: " + e.getMessage(), e
             );
         }
+
+        return tutores;
     }
 
     // ================= BUSCAR POR ID =================
 
+    @Override
     public Tutor buscarPorId(int id) {
 
         String sql = "SELECT * FROM tutor WHERE id = ?";
@@ -163,6 +156,7 @@ public class TutorDAO {
 
     // ================= ATUALIZAR =================
 
+    @Override
     public void atualizar(Tutor tutor) {
 
         String sql = "UPDATE tutor SET nome = ?, cpf = ?, telefone = ?, cep = ?, endereco = ?, cidade = ?, estado = ? WHERE id = ?";
@@ -190,6 +184,7 @@ public class TutorDAO {
 
     // ================= EXCLUIR =================
 
+    @Override
     public void excluir(int id) {
 
         String sql = "DELETE FROM tutor WHERE id = ?";
